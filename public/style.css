@@ -86,6 +86,8 @@ header {
   display: flex;
   justify-content: space-between;
   align-items: center;
+  flex-wrap: wrap;
+  gap: 1rem;
   margin-bottom: 2.5rem;
   padding: 1.5rem;
   border-radius: var(--radius-lg);
@@ -135,6 +137,7 @@ header {
 .controls {
   display: flex;
   align-items: center;
+  flex-wrap: wrap;
   gap: 1.25rem;
 }
 
@@ -260,69 +263,79 @@ header {
   animation: pulse-loading 1.2s infinite ease-in-out;
 }
 
-/* Electricity Rate Toggle Button (Normal ฿4.5 / TOU ฿3.2) */
-.btn-tou-toggle {
-  font-family: var(--font-display);
-  font-weight: 600;
-  font-size: 0.85rem;
-  background: rgba(255, 184, 0, 0.08);
-  color: var(--text-primary);
-  border: 1px solid rgba(255, 184, 0, 0.28);
-  padding: 0.65rem 1.05rem;
-  border-radius: var(--radius-sm);
+/* Electricity Rate Switcher (Avg ฿4.4 / Off Peak ฿3.1 / On Peak ฿6.4) */
+.tariff-switcher {
   display: inline-flex;
   align-items: center;
-  gap: 0.45rem;
-  transition: var(--transition-smooth);
+  gap: 0.25rem;
+  padding: 0.25rem;
+  border-radius: var(--radius-sm);
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.tariff-btn {
+  font-family: var(--font-display);
+  font-weight: 600;
+  font-size: 0.78rem;
+  color: var(--text-secondary);
+  background: transparent;
+  border: 1px solid transparent;
+  padding: 0.42rem 0.65rem;
+  border-radius: 6px;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
   cursor: pointer;
-}
-
-.btn-tou-toggle svg {
-  color: var(--color-warning);
   transition: var(--transition-smooth);
+  white-space: nowrap;
 }
 
-.btn-tou-toggle:hover {
-  background: rgba(255, 184, 0, 0.16);
-  border-color: rgba(255, 184, 0, 0.55);
-  transform: translateY(-1px);
-  box-shadow: 0 4px 15px rgba(255, 184, 0, 0.22);
+.tariff-btn:hover {
   color: #fff;
+  background: rgba(255, 255, 255, 0.06);
 }
 
-.btn-tou-toggle:active {
-  transform: translateY(1px);
-}
-
-.btn-tou-toggle.active {
-  background: linear-gradient(135deg, rgba(0, 255, 170, 0.22) 0%, rgba(0, 210, 255, 0.22) 100%);
-  border-color: var(--color-online);
-  box-shadow: 0 0 14px rgba(0, 255, 170, 0.35);
-  color: #fff;
-}
-
-.btn-tou-toggle.active svg {
-  color: var(--color-online);
-}
-
-.btn-tou-toggle.active:hover {
-  background: linear-gradient(135deg, rgba(0, 255, 170, 0.3) 0%, rgba(0, 210, 255, 0.3) 100%);
-  box-shadow: 0 4px 18px rgba(0, 255, 170, 0.45);
-}
-
-.tou-rate-badge {
-  font-size: 0.72rem;
+.tariff-rate {
+  font-size: 0.7rem;
   font-weight: 700;
-  padding: 0.12rem 0.45rem;
-  border-radius: 999px;
-  background: rgba(255, 255, 255, 0.08);
-  color: var(--color-warning);
-  transition: var(--transition-smooth);
+  opacity: 0.85;
 }
 
-.btn-tou-toggle.active .tou-rate-badge {
-  background: rgba(0, 255, 170, 0.18);
+.tariff-btn[data-mode="normal"].active {
+  background: rgba(255, 184, 0, 0.18);
+  border-color: rgba(255, 184, 0, 0.55);
+  color: #fff;
+  box-shadow: 0 0 10px rgba(255, 184, 0, 0.25);
+}
+
+.tariff-btn[data-mode="normal"].active .tariff-rate {
+  color: var(--color-warning);
+  opacity: 1;
+}
+
+.tariff-btn[data-mode="off_peak"].active {
+  background: rgba(0, 255, 170, 0.16);
+  border-color: rgba(0, 255, 170, 0.55);
+  color: #fff;
+  box-shadow: 0 0 10px rgba(0, 255, 170, 0.28);
+}
+
+.tariff-btn[data-mode="off_peak"].active .tariff-rate {
   color: var(--color-online);
+  opacity: 1;
+}
+
+.tariff-btn[data-mode="on_peak"].active {
+  background: rgba(255, 74, 112, 0.18);
+  border-color: rgba(255, 74, 112, 0.55);
+  color: #fff;
+  box-shadow: 0 0 10px rgba(255, 74, 112, 0.28);
+}
+
+.tariff-btn[data-mode="on_peak"].active .tariff-rate {
+  color: var(--color-offline);
+  opacity: 1;
 }
 
 /* Overview Summary Grid */

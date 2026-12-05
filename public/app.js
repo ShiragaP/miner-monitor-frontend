@@ -11,17 +11,20 @@ let isFetchingMarket = false; // market fetch in-flight flag
 let testRigIp = '192.168.1.157:21550';
 let testRigResult = null; // isolated test rig telemetry
 
-// Electricity tariff settings (Normal vs TOU)
-const ELECTRICITY_RATE_NORMAL = 4.5;
-const ELECTRICITY_RATE_TOU = 3.2;
+// Electricity tariff settings (Average / TOU Off Peak / TOU On Peak)
+const ELECTRICITY_TARIFFS = {
+  normal:   { rate: 4.4, label: 'Avg',      tag: 'Avg' },
+  off_peak: { rate: 3.1, label: 'Off Peak', tag: 'TOU Off Peak' },
+  on_peak:  { rate: 6.4, label: 'On Peak',  tag: 'TOU On Peak' }
+};
 const ELECTRICITY_MODE_STORAGE_KEY = 'srb_electricity_mode';
-let electricityMode = loadElectricityMode(); // 'normal' (4.5) or 'tou' (3.2)
+let electricityMode = loadElectricityMode(); // 'normal' (4.4) | 'off_peak' (3.1) | 'on_peak' (6.4)
 
 // DOM Elements
 const btnRefresh = document.getElementById('btn-refresh-stats');
-const btnToggleTou = document.getElementById('btn-toggle-tou');
-const touToggleLabel = document.getElementById('tou-toggle-label');
-const touRateBadge = document.getElementById('tou-rate-badge');
+const tariffButtons = typeof document.querySelectorAll === 'function'
+  ? Array.from(document.querySelectorAll('.tariff-btn'))
+  : [];
 const btnTestRig = document.getElementById('btn-test-rig');
 const testRigDot = document.getElementById('test-rig-dot');
 const headerStatusDot = document.getElementById('header-status-dot');
@@ -49,7 +52,8 @@ function loadElectricityMode() {
   try {
     if (typeof localStorage !== 'undefined') {
       const saved = localStorage.getItem(ELECTRICITY_MODE_STORAGE_KEY);
-      if (saved === 'tou' || saved === 'normal') return saved;
+      if (saved === 'tou') return 'off_peak'; // migrate legacy 2-state value
+      if (saved && ELECTRICITY_TARIFFS[saved]) return saved;
     }
   } catch (_) {}
   return 'normal';
@@ -63,27 +67,25 @@ function saveElectricityMode(mode) {
   } catch (_) {}
 }
 
+function getElectricityTariff() {
+  return ELECTRICITY_TARIFFS[electricityMode] || ELECTRICITY_TARIFFS.normal;
+}
+
 function getElectricityRate() {
-  return electricityMode === 'tou' ? ELECTRICITY_RATE_TOU : ELECTRICITY_RATE_NORMAL;
+  return getElectricityTariff().rate;
 }
 
 function updateElectricityToggleUI() {
-  const isTou = electricityMode === 'tou';
-  const rate = getElectricityRate();
-  if (btnToggleTou) {
-    btnToggleTou.classList.toggle('active', isTou);
-    btnToggleTou.setAttribute('aria-pressed', isTou ? 'true' : 'false');
-  }
-  if (touToggleLabel) {
-    touToggleLabel.textContent = isTou ? 'TOU' : 'Normal';
-  }
-  if (touRateBadge) {
-    touRateBadge.textContent = `฿${rate}`;
-  }
+  tariffButtons.forEach(btn => {
+    const isSelected = btn.getAttribute('data-mode') === electricityMode;
+    btn.classList.toggle('active', isSelected);
+    btn.setAttribute('aria-pressed', isSelected ? 'true' : 'false');
+  });
 }
 
-function toggleElectricityMode() {
-  electricityMode = electricityMode === 'tou' ? 'normal' : 'tou';
+function setElectricityMode(mode) {
+  if (!ELECTRICITY_TARIFFS[mode]) return;
+  electricityMode = mode;
   saveElectricityMode(electricityMode);
   updateElectricityToggleUI();
 
@@ -108,9 +110,11 @@ window.addEventListener('DOMContentLoaded', () => {
     }
   });
 
-  if (btnToggleTou) {
-    btnToggleTou.addEventListener('click', toggleElectricityMode);
-  }
+  tariffButtons.forEach(btn => {
+    btn.addEventListener('click', () => {
+      setElectricityMode(btn.getAttribute('data-mode'));
+    });
+  });
 });
 
 window.addEventListener('hashchange', handleRoute);
@@ -759,7 +763,7 @@ async function fetchMarket() {
 // Revenue  = btc_revenue_per_1000ths (BTC/day for 1000 TH/s)
 //            × (totalHashrate / 1000 TH/s)
 //            × btc_thb
-// Cost     = totalPower (W) / 1000 × 24h × 4.5 THB/kWh (Normal) or 3.2 THB/kWh (TOU)
+// Cost     = totalPower (W) / 1000 × 24h × 4.4 (Avg), 3.1 (Off Peak), or 6.4 (On Peak) THB/kWh
 // Profit   = Revenue − Cost
 
 function updateEconomics(rigs) {
@@ -771,8 +775,8 @@ function updateEconomics(rigs) {
 
   const fmt = (n) => n.toLocaleString('th-TH', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   const fmt0 = (n) => n.toLocaleString('th-TH', { minimumFractionDigits: 0, maximumFractionDigits: 0 });
-  const electricityRate = getElectricityRate();
-  const modeTag = electricityMode === 'tou' ? ' · TOU' : '';
+  const tariff = getElectricityTariff();
+  const electricityRate = tariff.rate;
 
   // Total hashrate across all online rigs (in H/s)
   const totalHashrateHs = rigs.reduce((sum, r) => sum + (r.status === 'online' ? (r.hashrate_total || 0) : 0), 0);
@@ -789,7 +793,7 @@ function updateEconomics(rigs) {
 
   // Update Cost card
   elCost.textContent = `฿${fmt(costTHB)}`;
-  elCostKwh.textContent = `${(totalPowerW / 1000).toFixed(2)} kW × 24h × ฿${electricityRate}/kWh${modeTag}`;
+  elCostKwh.textContent = `${(totalPowerW / 1000).toFixed(2)} kW × 24h × ฿${electricityRate}/kWh · ${tariff.tag}`;
 
   // Wait for market data — if not yet loaded, trigger fetch once without recursive loop
   if (!marketData) {
@@ -1049,8 +1053,8 @@ function renderRigDetailView(rawId, isTestRig = false) {
 
   let econHtml = '';
   if (isOnline) {
-    const electricityRate = getElectricityRate();
-    const modeTag = electricityMode === 'tou' ? ' · TOU' : '';
+    const tariff = getElectricityTariff();
+    const electricityRate = tariff.rate;
     const costTHB = (totalPower / 1000) * 24 * electricityRate;
     let revDisplay = '— ฿';
     let revSub = 'Awaiting market rates...';
@@ -1108,7 +1112,7 @@ function renderRigDetailView(rawId, isTestRig = false) {
               <span style="color: var(--color-warning); font-size: 1.25rem;">⚡</span>
             </div>
             <div class="detail-econ-val cost">฿${fmt(costTHB)}</div>
-            <div class="detail-econ-sub">${(totalPower / 1000).toFixed(2)} kW × 24h × ฿${electricityRate}/kWh${modeTag}</div>
+            <div class="detail-econ-sub">${(totalPower / 1000).toFixed(2)} kW × 24h × ฿${electricityRate}/kWh · ${tariff.tag}</div>
           </div>
 
           <div class="detail-econ-card glass-panel profit ${profitClass}">

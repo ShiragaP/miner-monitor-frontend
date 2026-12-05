@@ -30,13 +30,20 @@
           <span id="status-text">Connected</span>
         </div>
 
-        <button type="button" class="btn-tou-toggle" id="btn-toggle-tou" aria-pressed="false" title="Switch electricity rate: Normal (฿4.5/kWh) / TOU (฿3.2/kWh)">
-          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
-            <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon>
-          </svg>
-          <span id="tou-toggle-label">Normal</span>
-          <span class="tou-rate-badge" id="tou-rate-badge">฿4.5</span>
-        </button>
+        <div class="tariff-switcher" id="tariff-switcher" role="group" aria-label="Electricity rate selector">
+          <button type="button" class="tariff-btn active" data-mode="normal" aria-pressed="true" title="Average / Normal rate (฿4.4/kWh)">
+            <span>Avg</span>
+            <span class="tariff-rate">฿4.4</span>
+          </button>
+          <button type="button" class="tariff-btn" data-mode="off_peak" aria-pressed="false" title="TOU Off Peak rate (฿3.1/kWh)">
+            <span>Off Peak</span>
+            <span class="tariff-rate">฿3.1</span>
+          </button>
+          <button type="button" class="tariff-btn" data-mode="on_peak" aria-pressed="false" title="TOU On Peak rate (฿6.4/kWh)">
+            <span>On Peak</span>
+            <span class="tariff-rate">฿6.4</span>
+          </button>
+        </div>
 
         <a href="#/test-rig" class="btn-test-rig" id="btn-test-rig" title="View Test Rig (192.168.1.157 - shiraga)">
           <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
