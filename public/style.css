@@ -260,6 +260,71 @@ header {
   animation: pulse-loading 1.2s infinite ease-in-out;
 }
 
+/* Electricity Rate Toggle Button (Normal ฿4.5 / TOU ฿3.2) */
+.btn-tou-toggle {
+  font-family: var(--font-display);
+  font-weight: 600;
+  font-size: 0.85rem;
+  background: rgba(255, 184, 0, 0.08);
+  color: var(--text-primary);
+  border: 1px solid rgba(255, 184, 0, 0.28);
+  padding: 0.65rem 1.05rem;
+  border-radius: var(--radius-sm);
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  transition: var(--transition-smooth);
+  cursor: pointer;
+}
+
+.btn-tou-toggle svg {
+  color: var(--color-warning);
+  transition: var(--transition-smooth);
+}
+
+.btn-tou-toggle:hover {
+  background: rgba(255, 184, 0, 0.16);
+  border-color: rgba(255, 184, 0, 0.55);
+  transform: translateY(-1px);
+  box-shadow: 0 4px 15px rgba(255, 184, 0, 0.22);
+  color: #fff;
+}
+
+.btn-tou-toggle:active {
+  transform: translateY(1px);
+}
+
+.btn-tou-toggle.active {
+  background: linear-gradient(135deg, rgba(0, 255, 170, 0.22) 0%, rgba(0, 210, 255, 0.22) 100%);
+  border-color: var(--color-online);
+  box-shadow: 0 0 14px rgba(0, 255, 170, 0.35);
+  color: #fff;
+}
+
+.btn-tou-toggle.active svg {
+  color: var(--color-online);
+}
+
+.btn-tou-toggle.active:hover {
+  background: linear-gradient(135deg, rgba(0, 255, 170, 0.3) 0%, rgba(0, 210, 255, 0.3) 100%);
+  box-shadow: 0 4px 18px rgba(0, 255, 170, 0.45);
+}
+
+.tou-rate-badge {
+  font-size: 0.72rem;
+  font-weight: 700;
+  padding: 0.12rem 0.45rem;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.08);
+  color: var(--color-warning);
+  transition: var(--transition-smooth);
+}
+
+.btn-tou-toggle.active .tou-rate-badge {
+  background: rgba(0, 255, 170, 0.18);
+  color: var(--color-online);
+}
+
 /* Overview Summary Grid */
 .summary-container {
   display: grid;
@@ -822,6 +887,8 @@ header {
   .controls {
     width: 100%;
     justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 0.75rem;
   }
 }
 

@@ -11,8 +11,17 @@ let isFetchingMarket = false; // market fetch in-flight flag
 let testRigIp = '192.168.1.157:21550';
 let testRigResult = null; // isolated test rig telemetry
 
+// Electricity tariff settings (Normal vs TOU)
+const ELECTRICITY_RATE_NORMAL = 4.5;
+const ELECTRICITY_RATE_TOU = 3.2;
+const ELECTRICITY_MODE_STORAGE_KEY = 'srb_electricity_mode';
+let electricityMode = loadElectricityMode(); // 'normal' (4.5) or 'tou' (3.2)
+
 // DOM Elements
 const btnRefresh = document.getElementById('btn-refresh-stats');
+const btnToggleTou = document.getElementById('btn-toggle-tou');
+const touToggleLabel = document.getElementById('tou-toggle-label');
+const touRateBadge = document.getElementById('tou-rate-badge');
 const btnTestRig = document.getElementById('btn-test-rig');
 const testRigDot = document.getElementById('test-rig-dot');
 const headerStatusDot = document.getElementById('header-status-dot');
@@ -36,8 +45,57 @@ const elProfit = document.getElementById('val-profit');
 const elProfitNote = document.getElementById('val-profit-note');
 const elEconBadge = document.getElementById('badge-economics-source');
 
+function loadElectricityMode() {
+  try {
+    if (typeof localStorage !== 'undefined') {
+      const saved = localStorage.getItem(ELECTRICITY_MODE_STORAGE_KEY);
+      if (saved === 'tou' || saved === 'normal') return saved;
+    }
+  } catch (_) {}
+  return 'normal';
+}
+
+function saveElectricityMode(mode) {
+  try {
+    if (typeof localStorage !== 'undefined') {
+      localStorage.setItem(ELECTRICITY_MODE_STORAGE_KEY, mode);
+    }
+  } catch (_) {}
+}
+
+function getElectricityRate() {
+  return electricityMode === 'tou' ? ELECTRICITY_RATE_TOU : ELECTRICITY_RATE_NORMAL;
+}
+
+function updateElectricityToggleUI() {
+  const isTou = electricityMode === 'tou';
+  const rate = getElectricityRate();
+  if (btnToggleTou) {
+    btnToggleTou.classList.toggle('active', isTou);
+    btnToggleTou.setAttribute('aria-pressed', isTou ? 'true' : 'false');
+  }
+  if (touToggleLabel) {
+    touToggleLabel.textContent = isTou ? 'TOU' : 'Normal';
+  }
+  if (touRateBadge) {
+    touRateBadge.textContent = `฿${rate}`;
+  }
+}
+
+function toggleElectricityMode() {
+  electricityMode = electricityMode === 'tou' ? 'normal' : 'tou';
+  saveElectricityMode(electricityMode);
+  updateElectricityToggleUI();
+
+  if (Array.isArray(lastRigResults)) {
+    updateEconomics(lastRigResults);
+  }
+  handleRoute();
+}
+
 // Initialize app
 window.addEventListener('DOMContentLoaded', () => {
+  updateElectricityToggleUI();
   handleRoute();
   fetchStats();
   fetchMarket();
@@ -49,6 +107,10 @@ window.addEventListener('DOMContentLoaded', () => {
       fetchMarket();
     }
   });
+
+  if (btnToggleTou) {
+    btnToggleTou.addEventListener('click', toggleElectricityMode);
+  }
 });
 
 window.addEventListener('hashchange', handleRoute);
@@ -697,10 +759,8 @@ async function fetchMarket() {
 // Revenue  = btc_revenue_per_1000ths (BTC/day for 1000 TH/s)
 //            × (totalHashrate / 1000 TH/s)
 //            × btc_thb
-// Cost     = totalPower (W) / 1000 × 24h × 4.5 THB/kWh
+// Cost     = totalPower (W) / 1000 × 24h × 4.5 THB/kWh (Normal) or 3.2 THB/kWh (TOU)
 // Profit   = Revenue − Cost
-
-const ELECTRICITY_RATE_THB_PER_KWH = 4.5;
 
 function updateEconomics(rigs) {
   if (Array.isArray(rigs)) {
@@ -711,6 +771,8 @@ function updateEconomics(rigs) {
 
   const fmt = (n) => n.toLocaleString('th-TH', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   const fmt0 = (n) => n.toLocaleString('th-TH', { minimumFractionDigits: 0, maximumFractionDigits: 0 });
+  const electricityRate = getElectricityRate();
+  const modeTag = electricityMode === 'tou' ? ' · TOU' : '';
 
   // Total hashrate across all online rigs (in H/s)
   const totalHashrateHs = rigs.reduce((sum, r) => sum + (r.status === 'online' ? (r.hashrate_total || 0) : 0), 0);
@@ -723,11 +785,11 @@ function updateEconomics(rigs) {
 
   // Cost (THB / day): W → kW, × 24h, × rate
   // This is ALWAYS calculated from telemetry, regardless of market API status
-  const costTHB = (totalPowerW / 1000) * 24 * ELECTRICITY_RATE_THB_PER_KWH;
+  const costTHB = (totalPowerW / 1000) * 24 * electricityRate;
 
   // Update Cost card
   elCost.textContent = `฿${fmt(costTHB)}`;
-  elCostKwh.textContent = `${(totalPowerW / 1000).toFixed(2)} kW × 24h × ฿${ELECTRICITY_RATE_THB_PER_KWH}/kWh`;
+  elCostKwh.textContent = `${(totalPowerW / 1000).toFixed(2)} kW × 24h × ฿${electricityRate}/kWh${modeTag}`;
 
   // Wait for market data — if not yet loaded, trigger fetch once without recursive loop
   if (!marketData) {
@@ -773,7 +835,7 @@ function updateEconomics(rigs) {
     const rigBtcDay = (rig.hashrate_total || 0) * btcPerHs;
     const rigRevenue = rigBtcDay * btc_thb;
     const rigPower = (rig.gpus || []).reduce((sum, g) => sum + (g.power || 0), 0);
-    const rigCost = (rigPower / 1000) * 24 * ELECTRICITY_RATE_THB_PER_KWH;
+    const rigCost = (rigPower / 1000) * 24 * electricityRate;
     const rigProfit = rigRevenue - rigCost;
 
     totalBtcPerDay += rigBtcDay;
@@ -987,7 +1049,9 @@ function renderRigDetailView(rawId, isTestRig = false) {
 
   let econHtml = '';
   if (isOnline) {
-    const costTHB = (totalPower / 1000) * 24 * ELECTRICITY_RATE_THB_PER_KWH;
+    const electricityRate = getElectricityRate();
+    const modeTag = electricityMode === 'tou' ? ' · TOU' : '';
+    const costTHB = (totalPower / 1000) * 24 * electricityRate;
     let revDisplay = '— ฿';
     let revSub = 'Awaiting market rates...';
     let profitDisplay = '— ฿';
@@ -1044,7 +1108,7 @@ function renderRigDetailView(rawId, isTestRig = false) {
               <span style="color: var(--color-warning); font-size: 1.25rem;">⚡</span>
             </div>
             <div class="detail-econ-val cost">฿${fmt(costTHB)}</div>
-            <div class="detail-econ-sub">${(totalPower / 1000).toFixed(2)} kW × 24h × ฿${ELECTRICITY_RATE_THB_PER_KWH}/kWh</div>
+            <div class="detail-econ-sub">${(totalPower / 1000).toFixed(2)} kW × 24h × ฿${electricityRate}/kWh${modeTag}</div>
           </div>
 
           <div class="detail-econ-card glass-panel profit ${profitClass}">
